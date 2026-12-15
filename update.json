@@ -4,11 +4,27 @@
   "summary": "Sans-IO MQTT 3.1.1 and 5 packet codec with bounded decoding and a small client lifecycle state machine.",
   "domain": "networking",
   "use_when": "Encode or validate MQTT control packets before connecting them to a TCP or TLS transport.",
-  "keywords": ["mqtt", "mqtt 3.1.1", "mqtt 5", "packet codec", "publish", "client state"],
-  "latest": "",
-  "versions": {},
+  "keywords": [
+    "mqtt",
+    "mqtt 3.1.1",
+    "mqtt 5",
+    "packet codec",
+    "publish",
+    "client state"
+  ],
+  "latest": "v0.1.0",
+  "versions": {
+    "v0.1.0": {
+      "url": "https://github.com/conkiubebong/tigr_mqtt/releases/download/v0.1.0/tigr_mqtt-v0.1.0.zip",
+      "sha256": "deeddd5f1f961e6c1a4893dd58a37cf620a39dbcc9118fc7dde286bea11f29dd",
+      "date": "2026-12-16",
+      "dependencies": {}
+    }
+  },
   "imports": [
     "mqtt"
   ],
-  "verified_targets": []
+  "verified_targets": [
+    "windows-x64"
+  ]
 }
