@@ -1,0 +1,35 @@
+from mqtt import ClientSession, CONNACK, PUBLISH, decode_packet, encode_connect, encode_ping, encode_publish
+
+
+class Test:
+    passed: int
+    failed: int
+    def __init__(self) -> None:
+        self.passed = 0
+        self.failed = 0
+    def ok(self, value: bool, name: str) -> None:
+        if value:
+            self.passed += 1
+        else:
+            self.failed += 1
+            print("FAIL " + name)
+
+
+t: Test = Test()
+c = encode_connect("tigr-client", 30, True, 4)
+t.ok(c[0] == 16 and c[1] == len(c) - 2, "connect vector")
+t.ok(encode_ping() == [192, 0], "ping vector")
+p = encode_publish("topic/a", [1, 2, 3])
+d = decode_packet(p)
+t.ok(d.ok and d.packet.kind == PUBLISH and d.packet.topic == "topic/a" and d.packet.payload == [1, 2, 3], "publish round trip")
+t.ok(decode_packet(p[0:2]).partial, "partial packet")
+t.ok(decode_packet([192, 1, 0]).error == "invalid-control-length", "bad ping")
+
+session: ClientSession = ClientSession()
+ack = decode_packet([32, 2, 0, 0])
+t.ok(ack.ok and ack.packet.kind == CONNACK, "connack vector")
+session.receive(ack.packet)
+t.ok(session.connected, "session connected")
+t.ok(session.allocate_packet_id() == 1, "packet id")
+
+print(str(t.passed) + " passed, " + str(t.failed) + " failed")

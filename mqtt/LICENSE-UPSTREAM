@@ -1,0 +1,11 @@
+Upstream references
+===================
+
+redboltz/mqtt-protocol-core
+  https://github.com/redboltz/mqtt-protocol-core
+  MIT License.
+
+eclipse/paho.mqtt.golang
+  https://github.com/eclipse/paho.mqtt.golang
+  Eclipse Public License 2.0 with bundled BSD-style notices; consulted for
+  interoperability behavior only and not copied into this module.

@@ -1,10 +1,10 @@
 {
   "name": "tigr_mqtt",
   "description": "MQTT 3.1.1 and 5.0 packet codec with a sans-IO client session state machine.",
-  "summary": "",
-  "domain": "",
-  "use_when": "",
-  "keywords": [],
+  "summary": "Sans-IO MQTT 3.1.1 and 5 packet codec with bounded decoding and a small client lifecycle state machine.",
+  "domain": "networking",
+  "use_when": "Encode or validate MQTT control packets before connecting them to a TCP or TLS transport.",
+  "keywords": ["mqtt", "mqtt 3.1.1", "mqtt 5", "packet codec", "publish", "client state"],
   "latest": "",
   "versions": {},
   "imports": [

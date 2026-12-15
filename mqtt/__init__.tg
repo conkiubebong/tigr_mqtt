@@ -1,1 +1,278 @@
-# mqtt: public re-exports for tigr_mqtt
+"""Sans-IO MQTT 3.1.1/5 packet primitives and client session state."""
+
+CONNECT: int = 1
+CONNACK: int = 2
+PUBLISH: int = 3
+PUBACK: int = 4
+SUBSCRIBE: int = 8
+SUBACK: int = 9
+PINGREQ: int = 12
+PINGRESP: int = 13
+DISCONNECT: int = 14
+
+
+class MqttPacket:
+    """Decoded packet. Fields not used by a packet remain at defaults."""
+    kind: int
+    flags: int
+    client_id: str
+    topic: str
+    payload: list[int]
+    packet_id: int
+    return_code: int
+    clean_session: bool
+    keep_alive: int
+
+    def __init__(self, kind: int = 0) -> None:
+        self.kind = kind
+        self.flags = 0
+        self.client_id = ""
+        self.topic = ""
+        self.payload = []
+        self.packet_id = 0
+        self.return_code = 0
+        self.clean_session = True
+        self.keep_alive = 60
+
+
+class MqttDecode:
+    """Result of incremental packet decoding."""
+    ok: bool
+    partial: bool
+    consumed: int
+    error: str
+    packet: MqttPacket
+
+    def __init__(self) -> None:
+        self.ok = False
+        self.partial = False
+        self.consumed = 0
+        self.error = ""
+        self.packet = MqttPacket()
+
+
+def _put_u16(out: list[int], value: int) -> None:
+    out.append((value >> 8) & 255)
+    out.append(value & 255)
+
+
+def _u16(data: list[int], pos: int) -> int:
+    return ((data[pos] & 255) << 8) | (data[pos + 1] & 255)
+
+
+def _text(text: str) -> list[int]:
+    raw: list[u8] = text.encode_utf8z()
+    out: list[int] = []
+    i: int = 0
+    while i + 1 < len(raw):
+        out.append(int(raw[i]))
+        i += 1
+    return out
+
+
+def _put_text(out: list[int], text: str) -> None:
+    b: list[int] = _text(text)
+    _put_u16(out, len(b))
+    for x in b:
+        out.append(x)
+
+
+def _put_remaining(out: list[int], value: int) -> None:
+    if value < 0 or value > 268435455:
+        raise ValueError("mqtt: remaining length out of range")
+    n: int = value
+    while True:
+        digit: int = n % 128
+        n = n // 128
+        if n > 0:
+            digit = digit | 128
+        out.append(digit)
+        if n == 0:
+            break
+
+
+def _remaining(data: list[int], pos: int) -> tuple[int, int, str]:
+    value: int = 0
+    multiplier: int = 1
+    i: int = pos
+    count: int = 0
+    while i < len(data) and count < 4:
+        b: int = data[i]
+        value += (b & 127) * multiplier
+        i += 1
+        count += 1
+        if (b & 128) == 0:
+            return value, i, ""
+        multiplier *= 128
+    if i >= len(data):
+        return 0, pos, "partial"
+    return 0, pos, "remaining-length"
+
+
+def encode_connect(client_id: str, keep_alive: int = 60, clean_session: bool = True, version: int = 4) -> list[int]:
+    """Encode MQTT 3.1.1 or MQTT 5 CONNECT without authentication."""
+    if version != 4 and version != 5:
+        raise ValueError("mqtt: version must be 4 or 5")
+    variable: list[int] = []
+    _put_text(variable, "MQTT")
+    variable.append(version)
+    variable.append(2 if clean_session else 0)
+    _put_u16(variable, keep_alive)
+    if version == 5:
+        variable.append(0)
+    _put_text(variable, client_id)
+    out: list[int] = [16]
+    _put_remaining(out, len(variable))
+    for b in variable:
+        out.append(b)
+    return out
+
+
+def encode_ping() -> list[int]:
+    return [0xC0, 0]
+
+
+def encode_disconnect(version: int = 4) -> list[int]:
+    if version == 5:
+        return [0xE0, 2, 0, 0]
+    return [0xE0, 0]
+
+
+def encode_publish(topic: str, payload: list[int], packet_id: int = 0, qos: int = 0, retain: bool = False, dup: bool = False) -> list[int]:
+    if len(topic) == 0 or topic.find("\x00") >= 0 or qos < 0 or qos > 2 or (qos == 0 and packet_id != 0):
+        raise ValueError("mqtt: invalid publish arguments")
+    body: list[int] = []
+    _put_text(body, topic)
+    if qos > 0:
+        _put_u16(body, packet_id)
+    for b in payload:
+        if b < 0 or b > 255:
+            raise ValueError("mqtt: payload byte out of range")
+        body.append(b)
+    flags: int = (qos << 1) | (1 if retain else 0) | (8 if dup else 0)
+    out: list[int] = [PUBLISH << 4 | flags]
+    _put_remaining(out, len(body))
+    for x in body:
+        out.append(x)
+    return out
+
+
+def decode_packet(data: list[int], max_packet_bytes: int = 268435459) -> MqttDecode:
+    """Decode one complete MQTT packet; never reads beyond ``data``."""
+    r: MqttDecode = MqttDecode()
+    if len(data) < 2:
+        r.partial = True
+        return r
+    first: int = data[0]
+    remaining: int = 0
+    end: int = 0
+    remaining, pos, err = _remaining(data, 1)
+    if err == "partial":
+        r.partial = True
+        return r
+    if err != "":
+        r.error = err
+        return r
+    end = pos + remaining
+    if end > len(data):
+        r.partial = True
+        return r
+    if end > max_packet_bytes:
+        r.error = "packet-too-large"
+        return r
+    kind: int = first >> 4
+    flags: int = first & 15
+    r.packet = MqttPacket(kind)
+    r.packet.flags = flags
+    r.consumed = end
+    if kind == PINGREQ or kind == PINGRESP or kind == DISCONNECT:
+        if remaining != 0 and kind != DISCONNECT:
+            r.error = "invalid-control-length"
+            return r
+        r.ok = True
+        return r
+    p: int = pos
+    if kind == CONNACK:
+        if remaining < 2:
+            r.error = "short-connack"
+            return r
+        r.packet.return_code = data[p + 1]
+        r.ok = True
+        return r
+    if kind == PUBLISH:
+        if remaining < 2:
+            r.error = "short-publish"
+            return r
+        n: int = _u16(data, p)
+        p += 2
+        if p + n > end:
+            r.error = "topic-length"
+            return r
+        raw: list[u8] = []
+        i: int = 0
+        while i < n:
+            raw.append(u8(data[p + i]))
+            i += 1
+        r.packet.topic = raw.decode_utf8()
+        p += n
+        qos: int = (flags >> 1) & 3
+        if qos == 3:
+            r.error = "publish-qos"
+            return r
+        if qos > 0:
+            if p + 2 > end:
+                r.error = "publish-packet-id"
+                return r
+            r.packet.packet_id = _u16(data, p)
+            p += 2
+        while p < end:
+            r.packet.payload.append(data[p] & 255)
+            p += 1
+        r.ok = True
+        return r
+    if kind == PUBACK or kind == SUBACK:
+        if remaining < 2:
+            r.error = "short-ack"
+            return r
+        r.packet.packet_id = _u16(data, p)
+        if remaining > 2:
+            r.packet.return_code = data[p + 2]
+        r.ok = True
+        return r
+    r.error = "unsupported-packet"
+    return r
+
+
+class ClientSession:
+    """Small sans-IO client lifecycle state machine."""
+    connected: bool
+    protocol_error: str
+    next_packet_id: int
+
+    def __init__(self) -> None:
+        self.connected = False
+        self.protocol_error = ""
+        self.next_packet_id = 1
+
+    def sent_connect(self) -> None:
+        self.connected = False
+
+    def receive(self, packet: MqttPacket) -> None:
+        if packet.kind == CONNACK:
+            if packet.return_code == 0:
+                self.connected = True
+            else:
+                self.protocol_error = "connack-refused"
+        elif packet.kind == DISCONNECT:
+            self.connected = False
+        elif packet.kind == PINGRESP and not self.connected:
+            self.protocol_error = "ping-before-connect"
+
+    def allocate_packet_id(self) -> int:
+        value: int = self.next_packet_id
+        self.next_packet_id += 1
+        if self.next_packet_id > 65535:
+            self.next_packet_id = 1
+        if value == 0:
+            value = 1
+        return value
