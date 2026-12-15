@@ -1,0 +1,14 @@
+{
+  "name": "tigr_mqtt",
+  "description": "MQTT 3.1.1 and 5.0 packet codec with a sans-IO client session state machine.",
+  "summary": "",
+  "domain": "",
+  "use_when": "",
+  "keywords": [],
+  "latest": "",
+  "versions": {},
+  "imports": [
+    "mqtt"
+  ],
+  "verified_targets": []
+}
