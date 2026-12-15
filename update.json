@@ -12,11 +12,17 @@
     "publish",
     "client state"
   ],
-  "latest": "v0.1.0",
+  "latest": "v0.1.1",
   "versions": {
     "v0.1.0": {
       "url": "https://github.com/conkiubebong/tigr_mqtt/releases/download/v0.1.0/tigr_mqtt-v0.1.0.zip",
       "sha256": "deeddd5f1f961e6c1a4893dd58a37cf620a39dbcc9118fc7dde286bea11f29dd",
+      "date": "2026-12-16",
+      "dependencies": {}
+    },
+    "v0.1.1": {
+      "url": "https://github.com/conkiubebong/tigr_mqtt/releases/download/v0.1.1/tigr_mqtt-v0.1.1.zip",
+      "sha256": "4a686a1d25c3584312ebcf361bc04f0ba6b2e157c675aeb0e2da32a5ddef09ae",
       "date": "2026-12-16",
       "dependencies": {}
     }
