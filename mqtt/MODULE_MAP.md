@@ -1,5 +1,17 @@
 # Module map
 
+## Capabilities
+
+| Capability | Public API | Verified target |
+| --- | --- | --- |
+| MQTT packet encoding | `encode_connect`, `encode_publish`, `encode_ping` | windows-x64 |
+| Bounded packet decoding | `decode_packet` | windows-x64 |
+| Client lifecycle | `ClientSession` | windows-x64 |
+
+Public import: `mqtt`; install with `daomai install tigr_mqtt`. Direct
+dependencies: none. MQTT 3.1.1/5 common flows are covered; unsupported packet
+types are rejected explicitly.
+
 ## Scope
 
 The module implements a transport-independent MQTT packet core for common

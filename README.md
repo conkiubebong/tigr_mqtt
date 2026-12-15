@@ -26,3 +26,14 @@ import mqtt
 ## Origin
 
 redboltz/mqtt-protocol-core (MIT) and mqtt-protocol-core documentation
+
+## Capabilities
+
+- `encode_connect`, `encode_publish`, `encode_ping`: bounded MQTT packet
+  encoders.
+- `decode_packet`: strict remaining-length and payload decoder.
+- `ClientSession`: common CONNECT/CONNACK/PUBLISH/PUBACK/SUBACK/PING lifecycle.
+
+Runtime: DaoMai/Tigr on Windows x64; no third-party module dependencies. MQTT
+transport, TLS, reconnect policy and authentication are caller-owned. Unsupported
+packet types return an explicit error.
