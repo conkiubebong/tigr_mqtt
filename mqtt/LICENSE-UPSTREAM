@@ -9,3 +9,6 @@ eclipse/paho.mqtt.golang
   https://github.com/eclipse/paho.mqtt.golang
   Eclipse Public License 2.0 with bundled BSD-style notices; consulted for
   interoperability behavior only and not copied into this module.
+
+These projects are listed as behavior references. A license review on 2026-12-24
+read this module's `__init__.tg` and found no sign of translated code.
